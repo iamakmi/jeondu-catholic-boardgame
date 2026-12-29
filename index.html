@@ -596,6 +596,42 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{ou
   .qr-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
 }
 </style>
+<style id="board-layout-patch">
+/* ===== 보드 레이아웃 패치 (v3.1): 40칸 = 그림(위) · 글자(아래) 분리, 겹침 0 ===== */
+#board .tile{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:1px;padding:2px 2px 1px;overflow:hidden;text-align:center;}
+#board .tile .tile-art{position:relative;display:block;flex:0 0 auto;min-height:0;width:100%;aspect-ratio:1.7;border-radius:9px;border:1.5px solid rgba(95,60,30,.45);background:#bfe3f7;overflow:hidden;box-shadow:inset 0 2px 4px rgba(255,255,255,.65);}
+#board .tile .tile-art .scene{position:absolute;inset:0;display:block;width:100%;height:100%;margin:0;padding:0;border:0;border-radius:0;box-shadow:none;background:#bfe3f7;overflow:hidden;}
+#board .tile .tile-art .scene svg{width:100%;height:100%;display:block;}
+#board .tile .tile-art .tile-char{position:absolute;top:auto;right:4%;bottom:1%;height:95%;width:auto;aspect-ratio:1/1;max-width:66%;z-index:3;pointer-events:none;}
+#board .tile .tile-art .tile-char .cloak{border-width:1.5px;}
+#board .tile .tile-art .tile-char .prop{font-size:clamp(7px,.72vw,11px);right:-3px;bottom:-2px;border-width:1.5px;}
+#board .tile .tile-art .pawns{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:center;align-items:flex-end;pointer-events:none;z-index:4;}
+#board .tile .tile-art .pawn{width:clamp(16px,1.7vw,28px);height:clamp(16px,1.7vw,28px);margin:0 -3px;}
+#board .tile .nm{flex:0 0 auto;display:block;width:100%;margin:0;padding:0;background:transparent;border-radius:0;font-size:clamp(9.5px,.86vw,12.5px);line-height:1.14;font-weight:900;letter-spacing:-.01em;word-break:keep-all;overflow-wrap:anywhere;text-align:center;color:var(--tile-ink);}
+#board .tile .nm .num{position:static;display:inline-block;margin:0 2px 0 0;padding:0;font-size:.78em;font-weight:900;line-height:1;opacity:.6;background:transparent;border-radius:0;vertical-align:baseline;}
+#board .tile .tag{flex:0 0 auto;display:block;width:100%;margin:0;padding:0;font-size:clamp(7.5px,.66vw,9.5px);line-height:1.15;font-weight:800;opacity:.72;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;word-break:keep-all;}
+#board.board{aspect-ratio:12/12.05;}
+/* 태블릿(768~1080): 1단 레이아웃이라 보드가 넓어짐 -> 글자·그림 비율을 넓은 칸에 맞춤 */
+@media (min-width:768px) and (max-width:1080px){
+  #board .tile .tile-art{aspect-ratio:1.8;}
+  #board .tile .nm{font-size:clamp(9px,1.22vw,13px);}
+  #board .tile .tag{font-size:clamp(7.5px,1vw,10.5px);}
+}
+/* 휴대전화(<=767): 칸이 좁아 2~3줄 라벨 + 그림 영역 확보용 세로 비율 */
+@media (max-width:767px){
+  #board .tile{gap:1px;padding:1px 1px 0;}
+  #board .tile .tile-art{border-radius:6px;border-width:1px;aspect-ratio:1.5;}
+  #board .tile .tile-art .tile-char{right:3%;bottom:0;height:100%;max-width:62%;}
+  #board .tile .tile-art .tile-char .cloak{border-width:1px;}
+  #board .tile .tile-art .tile-char .prop{font-size:6px;right:-2px;bottom:-1px;border-width:1px;}
+  #board .tile .tile-art .pawn{width:16px;height:16px;margin:0 -3px;}
+  #board .tile .nm{width:calc(100% + 2px);margin:0 -1px;font-size:clamp(6.8px,1.95vw,10.8px);line-height:1.06;letter-spacing:-.02em;}
+  #board .tile .nm .num{display:none;}
+  #board .tile .tag{display:none;}
+  #board.board{aspect-ratio:12/16.0;gap:2px;}
+  .board-shell{padding:5px;}
+}
+</style>
 </head>
 <body>
 <div class="wrap">
@@ -1184,7 +1220,7 @@ function sceneSVG(key){
    gate:'<rect x="20" y="24" width="14" height="34" fill="#e8c98f" stroke="#8a5a33" stroke-width="2.5"/><rect x="66" y="24" width="14" height="34" fill="#e8c98f" stroke="#8a5a33" stroke-width="2.5"/><path d="M14 26 Q50 6 86 26 L86 34 Q50 16 14 34Z" fill="#f2c94c" stroke="#b97e04" stroke-width="2.5"/><path d="M38 58 V40 Q50 32 62 40 V58Z" fill="#fff3cf" stroke="#b97e04" stroke-width="2.5"/><circle cx="27" cy="44" r="5" fill="#7e57c2"/><circle cx="73" cy="44" r="5" fill="#7e57c2"/><path d="M46 14 h8 v5 h5 v6 h-5 v9 h-8 v-9 h-5 v-6 h5Z" fill="#fff3cf" stroke="#b97e04" stroke-width="1.6"/>'
   };
   var night = key==="night";
-  return '<svg viewBox="0 0 100 64" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">'
+  return '<svg viewBox="0 0 100 64" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">'
     +(night?"":'<rect width="100" height="64" fill="'+sky+'"/>'+sun+ground)
     +(M[key]||"")+'</svg>';
 }
@@ -1200,12 +1236,12 @@ function buildBoard(){
     el.style.gridRow=p[0]; el.style.gridColumn=p[1];
     el.title=(i+1)+". "+t.name;
     var art=TILE_ART[i]||["jeondu","#f7c948",t.ico,"desert"], ac=CHARS[art[0]];
-    el.innerHTML='<span class="num">'+(i+1)+'</span>'+
-      '<span class="scene" aria-hidden="true">'+sceneSVG(art[3])+'</span>'+
-      '<span class="tile-char" style="--outfit:'+art[1]+'" aria-hidden="true"><span class="cloak"></span>'+
+    el.innerHTML='<span class="tile-art" aria-hidden="true">'+
+      '<span class="scene">'+sceneSVG(art[3])+'</span>'+
+      '<span class="tile-char" style="--outfit:'+art[1]+'"><span class="cloak"></span>'+
       '<img src="'+ac.img+'" alt=""><span class="prop">'+art[2]+'</span></span>'+
-      '<span class="nm">'+esc(t.name)+'</span>'+(t.tag?'<span class="tag">'+esc(t.tag)+'</span>':"")+
-      '<span class="pawns"></span>';
+      '<span class="pawns"></span></span>'+
+      '<span class="nm"><span class="num">'+(i+1)+'</span>'+esc(t.name)+'</span>'+(t.tag?'<span class="tag">'+esc(t.tag)+'</span>':"");
     board.appendChild(el);
     tileEls.push(el);
   });
@@ -1664,6 +1700,11 @@ function resizePawn3D(){
   pawn3D.width=width;pawn3D.height=height;pawn3D.gap=gap;
   pawn3D.tileW=(width-gap*11)/12;
   pawn3D.tileH=(height-gap*9)/10;
+  var artTile=document.querySelector("#board .tile"),artEl=artTile?artTile.querySelector(".tile-art"):null;
+  if(artTile&&artEl&&artTile.offsetHeight>0){
+    var artRect=artEl.getBoundingClientRect(),tileRect=artTile.getBoundingClientRect(),tileScale=artTile.offsetHeight/tileRect.height||1;
+    pawn3D.artTop=(artRect.top-tileRect.top)*tileScale;pawn3D.artH=artRect.height*tileScale;
+  }
   pawn3D.renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,width<640?1.25:1.35));
   pawn3D.renderer.setSize(width,height,false);
   var distance=(height/2)/Math.tan(THREE.MathUtils.degToRad(pawn3D.camera.fov/2));
@@ -1691,9 +1732,10 @@ function pawn3DAnchor(idx,positions){
   var offset=offsets[Math.min(slot,offsets.length-1)];
   var grid=tilePos(pos),row=grid[0]-1,col=grid[1]-1;
   var centerX=col*(pawn3D.tileW+pawn3D.gap)+pawn3D.tileW/2+offset[0]*pawn3D.tileW;
-  var feetY=row*(pawn3D.tileH+pawn3D.gap)+pawn3D.tileH-Math.max(3,pawn3D.tileH*.055)+offset[1]*pawn3D.tileH;
+  var artTop=pawn3D.artTop||0,artH=pawn3D.artH||pawn3D.tileH*.5;
+  var feetY=row*(pawn3D.tileH+pawn3D.gap)+artTop+artH-Math.max(2,artH*.05)+offset[1]*artH;
   var occupancyScale=[1,1,.82,.74,.68][count]||.68;
-  var targetHeight=Math.max(22,clamp3(pawn3D.tileH*.9,26,66)*occupancyScale);
+  var targetHeight=Math.max(10,clamp3(artH*1.02,14,66)*occupancyScale);
   return {
     x:centerX-pawn3D.width/2,
     y:pawn3D.height/2-feetY,
