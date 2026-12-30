@@ -632,21 +632,9 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{ou
   .board-shell{padding:5px;}
 }
 </style>
-<style id="pawn-2d-patch">
-/* ===== v3.2 2D 캐릭터 말: 3D GLB 말 대신 원본 캐릭터 그림으로 선명하게 ===== */
-#board .tile .tile-art .pawns{position:absolute;inset:0;display:grid;padding:5% 6%;box-sizing:border-box;place-items:end start;pointer-events:none;z-index:4;}
-#board .tile .tile-art .pawns[data-n="1"]{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);}
-#board .tile .tile-art .pawns[data-n="2"]{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1fr);}
-#board .tile .tile-art .pawns[data-n="3"],#board .tile .tile-art .pawns[data-n="4"]{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));place-items:center;}
-#board .tile .tile-art .pawn{width:100%;height:100%;margin:0;display:block;position:relative;filter:none;transform-origin:50% 92%;transition:transform .2s;}
-#board .tile .tile-art .pawn img{width:100%;height:100%;object-fit:contain;object-position:50% 100%;display:block;image-rendering:auto;filter:drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff) drop-shadow(0 1px 0 #fff) drop-shadow(0 -1px 0 #fff) drop-shadow(0 1px 2px rgba(56,34,8,.55));}
-#board .tile .tile-art .pawn.now{z-index:2;transform:scale(1.12);}
-#board .tile .tile-art .pawn.now img{filter:drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff) drop-shadow(0 1px 0 #fff) drop-shadow(0 -1px 0 #fff) drop-shadow(1.4px 0 0 #e89000) drop-shadow(-1.4px 0 0 #e89000) drop-shadow(0 1.4px 0 #e89000) drop-shadow(0 -1.4px 0 #e89000) drop-shadow(0 0 2.5px #fbbf24) drop-shadow(0 1px 2px rgba(56,34,8,.55));}
-@media (max-width:767px){
-  #board .tile .tile-art .pawns{padding:4% 5%;}
-  #board .tile .tile-art .pawn img{filter:drop-shadow(.75px 0 0 #fff) drop-shadow(-.75px 0 0 #fff) drop-shadow(0 .75px 0 #fff) drop-shadow(0 -.75px 0 #fff) drop-shadow(0 1px 1.5px rgba(56,34,8,.55));}
-  #board .tile .tile-art .pawn.now img{filter:drop-shadow(.75px 0 0 #fff) drop-shadow(-.75px 0 0 #fff) drop-shadow(0 .75px 0 #fff) drop-shadow(0 -.75px 0 #fff) drop-shadow(1px 0 0 #e89000) drop-shadow(-1px 0 0 #e89000) drop-shadow(0 1px 0 #e89000) drop-shadow(0 -1px 0 #e89000) drop-shadow(0 0 1.8px #fbbf24);}
-}
+<style id="pawn-3d-patch">
+/* ===== v3.3 3D GLB 말 복원(시안 3): 컬러 원형 받침대 · 불투명/선명 조명 · 고해상도 렌더 ===== */
+#board .tile .tile-art .pawns[data-n]{pointer-events:none;}
 </style>
 </head>
 <body>
@@ -1286,7 +1274,6 @@ function angleDelta3(from,to){
 }
 function angleLerp3(from,to,t){ return from+angleDelta3(from,to)*t; }
 function showPawn3DStatus(message,sticky){
-  return; /* v3.2 2D 말 패치: 3D 말 상태 배너 사용 안 함(3D 주사위는 유지) */
   var stage=$("boardStage"),status=$("pawn3dStatus");
   if(!stage||!status)return;
   window.clearTimeout(pawn3D.statusTimer);
@@ -1335,7 +1322,7 @@ function createPawn3DObjects(){
     ringInner.scale.set(1,.32,1);
     ringInner.renderOrder=6;
     holder.renderOrder=3;
-    root.add(blob);root.add(holder);root.add(ring);root.add(ringInner);
+    root.add(blob);root.add(holder); /* v3.3 3D 말: 납작한 링(ring/ringInner) 대신 컬러 원형 받침대(pawn.__ped) 사용 */
     root.visible=false;
     pawn3D.scene.add(root);
     pawn3D.pawns.push({
@@ -1551,13 +1538,16 @@ function normalizePawnModel(char,model){
     if(!obj.isMesh)return;
     obj.castShadow=false;
     obj.receiveShadow=false;
+    obj.frustumCulled=false; /* v3.3 3D 말: 확대·이동 중 잘림 방지 */
     var materials=Array.isArray(obj.material)?obj.material:[obj.material];
     materials.forEach(function(mat){
       if(!mat)return;
-      if(typeof mat.roughness==="number")mat.roughness=Math.max(mat.roughness,.58);
-      if(typeof mat.metalness==="number")mat.metalness=Math.min(mat.metalness,.18);
-      if(typeof mat.envMapIntensity==="number")mat.envMapIntensity=.2;
-      if(mat.color&&mat.color.setScalar)mat.color.setScalar(.96);
+      /* v3.3 3D 말(시안 3): 불투명·선명 조명용 재질 보정 — 투명도 제거, 광택·색 스케일 상향 */
+      mat.transparent=false;mat.alphaTest=0;mat.opacity=1;mat.depthWrite=true;
+      if(typeof mat.roughness==="number")mat.roughness=.40;
+      if(typeof mat.metalness==="number")mat.metalness=.03;
+      if(typeof mat.envMapIntensity==="number")mat.envMapIntensity=0;
+      if(mat.color&&mat.color.setScalar)mat.color.setScalar(1);
       /* 작은 말에서는 베이스 컬러만으로 클레이 질감이 충분하고, 추가 텍스처 샘플링을 줄입니다. */
       mat.normalMap=null;mat.metalnessMap=null;mat.roughnessMap=null;mat.aoMap=null;
       mat.needsUpdate=true;
@@ -1581,7 +1571,6 @@ function selectedPawnKeys(){
   return setup.pawnKeys.slice(0,setup.teamCount);
 }
 function refreshPawn3DStatus(){
-  hidePawn3DStatus(); return; /* v3.2 2D 말 패치 */
   if(!game) return;
   var keys=selectedPawnKeys();
   var states=keys.map(function(k){return pawn3D.models[k]?pawn3D.models[k].state:"idle";});
@@ -1597,9 +1586,26 @@ function refreshPawn3DStatus(){
     hidePawn3DStatus();
   }
 }
+/* v3.3 3D 말(시안 3): 팀 컬러 원형 받침대(실린더) — 납작한 링 대신 발밑에 둔다. */
+function ensurePawn3DPedestal(pawn,char){
+  if(!pawn.__ped){
+    var g=new THREE.Group();
+    var side=new THREE.Mesh(new THREE.CylinderGeometry(.40,.34,.10,44),
+      new THREE.MeshStandardMaterial({color:0x8a6a20,roughness:.42,metalness:.04}));
+    side.position.y=-.045;
+    var top=new THREE.Mesh(new THREE.CylinderGeometry(.36,.41,.10,44),
+      new THREE.MeshStandardMaterial({color:0xf7c948,roughness:.34,metalness:.03}));
+    top.position.y=.045;
+    g.add(side);g.add(top);
+    pawn.root.add(g);
+    pawn.__ped=g;pawn.__pedSide=side;pawn.__pedTop=top;
+  }
+  var pedCol=new THREE.Color(char.color||0xf7c948),pedRim=new THREE.Color(char.ring||0xb97e04);
+  pawn.__pedSide.material.color.copy(pedRim.clone().lerp(new THREE.Color(0x000000),.18));
+  pawn.__pedTop.material.color.copy(pedCol.clone().lerp(new THREE.Color(0xffffff),.22));
+}
 /* 팀 슬롯에 선택한 캐릭터 모델을 붙입니다. 모델은 캐릭터별로 한 번만 불러와 캐시합니다. */
 function assignPawnModels(keys){
-  return; /* v3.2 2D 말 패치: 3D GLB 말 모델을 불러오지 않는다 */
   if(!pawn3D.renderer) return;
   pawn3D.pawns.forEach(function(pawn,idx){
     var key=keys[idx]||null;
@@ -1613,6 +1619,7 @@ function assignPawnModels(keys){
     if(!key) return;
     var char=CHAR_BY_KEY[key];
     pawn.ring.material.color.set(char.ring);
+    ensurePawn3DPedestal(pawn,char); /* v3.3 3D 말: 컬러 원형 받침대 */
     var entry=pawn3D.models[key];
     if(entry&&entry.state==="ready"){
       if(entry.object.parent!==pawn.holder) pawn.holder.add(entry.object);
@@ -1676,24 +1683,24 @@ function ensurePawn3D(){
     pawn3D.renderer.setClearColor(0x000000,0);
     pawn3D.renderer.shadowMap.enabled=false;
     if(THREE.SRGBColorSpace)pawn3D.renderer.outputColorSpace=THREE.SRGBColorSpace;
-    pawn3D.renderer.toneMapping=THREE.NeutralToneMapping||THREE.ACESFilmicToneMapping;
+    pawn3D.renderer.toneMapping=THREE.NoToneMapping; /* v3.3 3D 말: 톤맵(채도·대비 저하) 끔 */
     pawn3D.renderer.toneMappingExposure=1;
 
     pawn3D.scene=new THREE.Scene();
     pawn3D.camera=new THREE.PerspectiveCamera(35,1,.1,3000);
-    if(THREE.RoomEnvironment&&THREE.PMREMGenerator){
-      var pmrem=new THREE.PMREMGenerator(pawn3D.renderer);
-      pawn3D.scene.environment=pmrem.fromScene(new THREE.RoomEnvironment(pawn3D.renderer),.04).texture;
-      pmrem.dispose();
-    }
-    pawn3D.scene.add(new THREE.HemisphereLight(0xfff6dd,0x8a5a33,.72));
-    pawn3D.keyLight=new THREE.DirectionalLight(0xffffff,1.28);
+    /* v3.3 3D 말: 환경광(RoomEnvironment) off — GLB 색을 또렷하게 */
+    pawn3D.scene.environment=null;
+    pawn3D.scene.add(new THREE.HemisphereLight(0xfff6dd,0x8a5a33,.55));
+    pawn3D.keyLight=new THREE.DirectionalLight(0xffffff,2.0);
     pawn3D.keyLight.position.set(-260,360,540);
     pawn3D.scene.add(pawn3D.keyLight);
     pawn3D.scene.add(pawn3D.keyLight.target);
     var fill=new THREE.DirectionalLight(0xffe2b0,.18);
     fill.position.set(340,-90,430);
     pawn3D.scene.add(fill);
+    var frontFill=new THREE.DirectionalLight(0xffffff,.75); /* v3.3 정면 보조광 상향 */
+    frontFill.position.set(40,140,620);
+    pawn3D.scene.add(frontFill);
 
     createPawn3DObjects();
     createDice3DObjects();
@@ -1724,7 +1731,7 @@ function resizePawn3D(){
     var artRect=artEl.getBoundingClientRect(),tileRect=artTile.getBoundingClientRect(),tileScale=artTile.offsetHeight/tileRect.height||1;
     pawn3D.artTop=(artRect.top-tileRect.top)*tileScale;pawn3D.artH=artRect.height*tileScale;
   }
-  pawn3D.renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,width<640?1.25:1.35));
+  pawn3D.renderer.setPixelRatio(Math.min(Math.max(window.devicePixelRatio||1,2),3)); /* v3.3 3D 말: 해상도 상향 */
   pawn3D.renderer.setSize(width,height,false);
   var distance=(height/2)/Math.tan(THREE.MathUtils.degToRad(pawn3D.camera.fov/2));
   pawn3D.camera.aspect=width/height;
@@ -1743,22 +1750,22 @@ function pawn3DAnchor(idx,positions){
   var slot=Math.max(0,occupants.indexOf(idx));
   var count=occupants.length;
   var offsets={
-    1:[[0,0]],
-    2:[[-.22,0],[.22,0]],
-    3:[[-.24,.02],[.24,.02],[0,-.3]],
-    4:[[-.23,.03],[.23,.03],[-.23,-.3],[.23,-.3]]
-  }[count]||[[0,0]];
+    1:[[0,.01]],
+    2:[[-.26,.01],[.26,.01]],
+    3:[[-.31,.16],[.31,.16],[0,-.04]],
+    4:[[-.33,.18],[.33,.18],[-.13,-.04],[.13,-.04]]
+  }[count]||[[0,.01]];
   var offset=offsets[Math.min(slot,offsets.length-1)];
   var grid=tilePos(pos),row=grid[0]-1,col=grid[1]-1;
   var centerX=col*(pawn3D.tileW+pawn3D.gap)+pawn3D.tileW/2+offset[0]*pawn3D.tileW;
   var artTop=pawn3D.artTop||0,artH=pawn3D.artH||pawn3D.tileH*.5;
-  var feetY=row*(pawn3D.tileH+pawn3D.gap)+artTop+artH-Math.max(2,artH*.05)+offset[1]*artH;
-  var occupancyScale=[1,1,.82,.74,.68][count]||.68;
-  var targetHeight=Math.max(10,clamp3(artH*1.02,14,66)*occupancyScale);
+  var feetY=row*(pawn3D.tileH+pawn3D.gap)+artTop+artH-Math.max(1,artH*.02)+offset[1]*artH;
+  var occupancyScale=[1,1,.86,.78,.72][count]||.72;
+  var targetHeight=Math.max(12,artH*1.85*occupancyScale); /* v3.3 3D 말: 칸 그림 높이의 1.85배(시안 3) */
   return {
     x:centerX-pawn3D.width/2,
     y:pawn3D.height/2-feetY,
-    z:count>1&&slot>=2?-1:2,
+    z:count>1&&slot>=2?3:-2, /* v3.3: 앞줄(slot>=2)이 앞으로 */
     height:targetHeight
   };
 }
@@ -2018,13 +2025,13 @@ function renderPawns(){
   game.teams.forEach(function(team,idx){
     var pawn=document.createElement("span");
     var char=teamChar(idx);
-    var has3D=false; /* v3.2 2D 말 패치: 3D 말 대신 항상 2D 그림 말 */
-    pawn.className="pawn"+(idx===game.current && !game.over ? " now":"");
+    var has3D=pawn3D.pawns[idx]&&pawn3D.pawns[idx].ready&&pawn3D.pawns[idx].charKey===team.charKey;
+    pawn.className="pawn"+(idx===game.current && !game.over ? " now":"")+(has3D?" pawn-3d":"");
     pawn.innerHTML='<img src="'+char.img+'" alt="">';
     pawn.title=team.name+" 팀 ("+char.name+" 말)";
     tileEls[team.pos].querySelector(".pawns").appendChild(pawn);
   });
-  tileEls.forEach(function(el){ var w=el.querySelector(".pawns"); var n=w.children.length; if(n) w.setAttribute("data-n",n); else w.removeAttribute("data-n"); }); /* v3.2 */
+  tileEls.forEach(function(el){ var w=el.querySelector(".pawns"); var n=w.children.length; if(n) w.setAttribute("data-n",n); else w.removeAttribute("data-n"); }); /* v3.3: 칸별 말 수 */
   syncPawn3D(false);
 }
 function renderScores(){
