@@ -632,6 +632,22 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{ou
   .board-shell{padding:5px;}
 }
 </style>
+<style id="pawn-2d-patch">
+/* ===== v3.2 2D 캐릭터 말: 3D GLB 말 대신 원본 캐릭터 그림으로 선명하게 ===== */
+#board .tile .tile-art .pawns{position:absolute;inset:0;display:grid;padding:5% 6%;box-sizing:border-box;place-items:end start;pointer-events:none;z-index:4;}
+#board .tile .tile-art .pawns[data-n="1"]{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);}
+#board .tile .tile-art .pawns[data-n="2"]{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1fr);}
+#board .tile .tile-art .pawns[data-n="3"],#board .tile .tile-art .pawns[data-n="4"]{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));place-items:center;}
+#board .tile .tile-art .pawn{width:100%;height:100%;margin:0;display:block;position:relative;filter:none;transform-origin:50% 92%;transition:transform .2s;}
+#board .tile .tile-art .pawn img{width:100%;height:100%;object-fit:contain;object-position:50% 100%;display:block;image-rendering:auto;filter:drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff) drop-shadow(0 1px 0 #fff) drop-shadow(0 -1px 0 #fff) drop-shadow(0 1px 2px rgba(56,34,8,.55));}
+#board .tile .tile-art .pawn.now{z-index:2;transform:scale(1.12);}
+#board .tile .tile-art .pawn.now img{filter:drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff) drop-shadow(0 1px 0 #fff) drop-shadow(0 -1px 0 #fff) drop-shadow(1.4px 0 0 #e89000) drop-shadow(-1.4px 0 0 #e89000) drop-shadow(0 1.4px 0 #e89000) drop-shadow(0 -1.4px 0 #e89000) drop-shadow(0 0 2.5px #fbbf24) drop-shadow(0 1px 2px rgba(56,34,8,.55));}
+@media (max-width:767px){
+  #board .tile .tile-art .pawns{padding:4% 5%;}
+  #board .tile .tile-art .pawn img{filter:drop-shadow(.75px 0 0 #fff) drop-shadow(-.75px 0 0 #fff) drop-shadow(0 .75px 0 #fff) drop-shadow(0 -.75px 0 #fff) drop-shadow(0 1px 1.5px rgba(56,34,8,.55));}
+  #board .tile .tile-art .pawn.now img{filter:drop-shadow(.75px 0 0 #fff) drop-shadow(-.75px 0 0 #fff) drop-shadow(0 .75px 0 #fff) drop-shadow(0 -.75px 0 #fff) drop-shadow(1px 0 0 #e89000) drop-shadow(-1px 0 0 #e89000) drop-shadow(0 1px 0 #e89000) drop-shadow(0 -1px 0 #e89000) drop-shadow(0 0 1.8px #fbbf24);}
+}
+</style>
 </head>
 <body>
 <div class="wrap">
@@ -1270,6 +1286,7 @@ function angleDelta3(from,to){
 }
 function angleLerp3(from,to,t){ return from+angleDelta3(from,to)*t; }
 function showPawn3DStatus(message,sticky){
+  return; /* v3.2 2D 말 패치: 3D 말 상태 배너 사용 안 함(3D 주사위는 유지) */
   var stage=$("boardStage"),status=$("pawn3dStatus");
   if(!stage||!status)return;
   window.clearTimeout(pawn3D.statusTimer);
@@ -1564,6 +1581,7 @@ function selectedPawnKeys(){
   return setup.pawnKeys.slice(0,setup.teamCount);
 }
 function refreshPawn3DStatus(){
+  hidePawn3DStatus(); return; /* v3.2 2D 말 패치 */
   if(!game) return;
   var keys=selectedPawnKeys();
   var states=keys.map(function(k){return pawn3D.models[k]?pawn3D.models[k].state:"idle";});
@@ -1581,6 +1599,7 @@ function refreshPawn3DStatus(){
 }
 /* 팀 슬롯에 선택한 캐릭터 모델을 붙입니다. 모델은 캐릭터별로 한 번만 불러와 캐시합니다. */
 function assignPawnModels(keys){
+  return; /* v3.2 2D 말 패치: 3D GLB 말 모델을 불러오지 않는다 */
   if(!pawn3D.renderer) return;
   pawn3D.pawns.forEach(function(pawn,idx){
     var key=keys[idx]||null;
@@ -1999,12 +2018,13 @@ function renderPawns(){
   game.teams.forEach(function(team,idx){
     var pawn=document.createElement("span");
     var char=teamChar(idx);
-    var has3D=pawn3D.pawns[idx]&&pawn3D.pawns[idx].ready&&pawn3D.pawns[idx].charKey===team.charKey;
-    pawn.className="pawn"+(idx===game.current && !game.over ? " now":"")+(has3D?" pawn-3d":"");
+    var has3D=false; /* v3.2 2D 말 패치: 3D 말 대신 항상 2D 그림 말 */
+    pawn.className="pawn"+(idx===game.current && !game.over ? " now":"");
     pawn.innerHTML='<img src="'+char.img+'" alt="">';
     pawn.title=team.name+" 팀 ("+char.name+" 말)";
     tileEls[team.pos].querySelector(".pawns").appendChild(pawn);
   });
+  tileEls.forEach(function(el){ var w=el.querySelector(".pawns"); var n=w.children.length; if(n) w.setAttribute("data-n",n); else w.removeAttribute("data-n"); }); /* v3.2 */
   syncPawn3D(false);
 }
 function renderScores(){
